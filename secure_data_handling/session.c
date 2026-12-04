@@ -74,6 +74,7 @@ int session_set_data(session_t *s, const unsigned char *data, size_t data_len)
 	if (!s)
 		return 0;
 
+	/* Clear: release the buffer and reset pointer and length together. */
 	if (data_len == 0) {
 		free(s->data);
 		s->data = NULL;
@@ -81,14 +82,21 @@ int session_set_data(session_t *s, const unsigned char *data, size_t data_len)
 		return 1;
 	}
 
-	tmp = (unsigned char *)realloc(s->data, data_len);
-	s->data = tmp;
-
-	if (!s->data) {
-		s->data_len = 0;
+	/* A non-empty update needs a valid source pointer. */
+	if (!data)
 		return 0;
-	}
 
+	/*
+	 * Resize through a temporary pointer. If realloc fails it returns
+	 * NULL but the old block is still allocated: the session keeps it,
+	 * with its old content and old length (no partial update).
+	 */
+	tmp = (unsigned char *)realloc(s->data, data_len);
+	if (!tmp)
+		return 0;
+
+	/* Success only: commit the new pointer, the bytes, then the length. */
+	s->data = tmp;
 	memcpy(s->data, data, data_len);
 	s->data_len = data_len;
 	return 1;
